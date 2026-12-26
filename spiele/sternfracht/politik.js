@@ -169,7 +169,8 @@ Z.investiere = function (f, eigene) {
   if (st) this.melde('bau', `${f.name} baut ${this.aName(best)} in ${w.systeme[st.sys].name}: ${G[g].name} ist knapp.`, { sys: st.sys, x: st.x, y: st.y, ref: st.id, rang: 0 });
 };
 Z.aName = function (typ) { const n = D.STATIONEN[typ].name; return (/(werk|labor|habitat|nest)$/i.test(n) ? 'ein ' : /(posten|punkt)$/i.test(n) ? 'einen ' : 'eine ') + n; };
-Z.bauKosten = function (typ) { const T = D.STATIONEN[typ]; let k = T.preis; for (const g in T.material) k += T.material[g] * G[g].preis * 1.35; return Math.round(k); };
+Z.rohbau = function (typ, eigen) { const p = D.STATIONEN[typ].preis; return eigen ? Math.round(p * R.eigenBau / 100) * 100 : p; };       // Bauplatz und Rohbau, sofort fällig
+Z.bauKosten = function (typ, eigen) { const T = D.STATIONEN[typ]; let k = this.rohbau(typ, eigen); for (const g in T.material) k += T.material[g] * G[g].preis * 1.35; return Math.round(k); };       // samt Material
 
 // Standort suchen und Baustelle anlegen. Der Kaufpreis geht sofort weg, Material wird geliefert.
 Z.neuBauen = function (f, typ, sysId) {
@@ -207,7 +208,7 @@ Z.baueAus = function (st) {
 Z.ausbauKosten = function (st) {
   const T = D.STATIONEN[st.typ], m = {};
   for (const g in T.material) m[g] = Math.round(T.material[g] * 0.7);
-  return { geld: Math.round(T.preis * 0.65 * st.stufe), material: m };
+  return { geld: Math.round(this.rohbau(st.typ, st.firma === this.w.spieler) * 0.65 * st.stufe / 100) * 100, material: m };
 };
 Z.nachBau = function (st, ausbau) {
   const f = this.w.firmen[st.firma], sys = this.w.systeme[st.sys], eigen = f.art === 'spieler';

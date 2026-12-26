@@ -104,7 +104,10 @@ D.REGELN = {
   rufHafenZu: -35,          // darunter lässt dich niemand mehr andocken
   rufFeind: -65,            // darunter schießt man auf dich
   rufBauen: -10,            // darunter gibt es keine Baugenehmigung
-  rufZerstoerer: 25         // Zerstörer verkaufen Werften nur an Leute, denen sie trauen
+  rufZerstoerer: 25,        // Zerstörer verkaufen Werften nur an Leute, denen sie trauen
+  // Der Chef sitzt selbst am Schreibtisch: eigene Stationen kosten weniger als die eines Konzerns. Sonst lohnten sich immer nur weitere Frachter.
+  eigenBau: 0.8,            // Anteil am Baupreis
+  eigenLohn: 0.5            // Anteil an den Löhnen
 };
 
 // Schwierigkeit: Piraten-Eifer, Kriegslust, Schonzeit am Anfang (Sekunden), Preisaufschlag für Reparaturen

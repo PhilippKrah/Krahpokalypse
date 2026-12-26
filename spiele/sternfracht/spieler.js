@@ -51,7 +51,7 @@ Z.reichweite = function (s) { return this.stufe(s); };
 // ---------- Befehle ----------
 Z.befiehl = function (s, a) {
   this.loeschePlan(s);
-  s.feind = 0; s.flucht = null; s.folgt = 0; s.form = 0; s.gruppeV = 0; s.leer = 0; s.hinweis = ''; s.ab = 0;
+  s.feind = 0; s.flucht = null; s.meidet = 0; s.folgt = 0; s.form = 0; s.gruppeV = 0; s.leer = 0; s.hinweis = ''; s.ab = 0;
   s.rolle = 'spieler'; s.auftrag = a || null;
   if (!a || a.art === 'flieg' || a.art === 'halt') s.dauer = null; else if (DAUER[a.art]) s.dauer = a;
   if (s.warte > 0.5) s.warte = 0.5;
@@ -223,6 +223,7 @@ Z.versorgeBaustelle = function (s, st) {
 Z.denkeJagd = function (s, a, T) {
   const w = this.w;
   if (s.huelle < T.huelle * 0.55) { this.ziehZurueck(s); return; }
+  s.hinweis = '';
   if (a.schiff) {
     const z = this.sf.get(a.schiff);
     if (!z || z.tot) { if (s.dauer === a) s.dauer = null; return this.auftragFertig(s); }
@@ -231,7 +232,7 @@ Z.denkeJagd = function (s, a, T) {
     s.hinweis = ''; this.setzePlan(s, [['ort', z.sys, Math.round(z.x), Math.round(z.y)]]); return;
   }
   const weit = this.reichweite(s) + 1;
-  const sys = this.r.gewichtet(w.systeme.filter(q => this.spruenge[s.sys][q.id] <= weit), q => (0.15 + w.regie.vorfall[q.id]) / (1 + this.spruenge[s.sys][q.id] * 0.5));
+  const sys = this.r.gewichtet(w.systeme.filter(q => this.spruenge[s.sys][q.id] <= weit && !(a.weg && a.weg[0] === q.id && a.weg[1] > w.zeit)), q => (0.15 + w.regie.vorfall[q.id]) / (1 + this.spruenge[s.sys][q.id] * 0.5));
   if (!sys) { s.warte = 5; return; }
   const orte = w.tore.filter(t => t.sys === sys.id).concat(w.felder.filter(f => f.sys === sys.id), this.stSys[sys.id].filter(q => q.typ !== 'nest'));
   const plan = [];
@@ -319,12 +320,12 @@ Z.pruefeBauplatz = function (sysId, x, y) {
   return null;
 };
 Z.baueStation = function (typ, sysId, x, y) {
-  const w = this.w, f = this.ich(), T = D.STATIONEN[typ], b = w.systeme[sysId].besitzer;
+  const w = this.w, f = this.ich(), preis = this.rohbau(typ, true), b = w.systeme[sysId].besitzer;
   if (b >= 0 && this.bez(f.id, b) < R.rufBauen) return nein(`${w.firmen[b].name} gibt dir hier keine Genehmigung`);
-  if (f.konto < T.preis) return nein(`Es fehlen ${SF.geld(T.preis - f.konto)}`);
+  if (f.konto < preis) return nein(`Es fehlen ${SF.geld(preis - f.konto)}`);
   const platz = this.pruefeBauplatz(sysId, x, y);
   if (platz) return nein(platz);
-  f.konto -= T.preis; this.buche(f.id, 'bau', -T.preis);
+  f.konto -= preis; this.buche(f.id, 'bau', -preis);
   const st = this.legeBaustelleAn(f.id, typ, sysId, Math.round(x), Math.round(y));
   this.melde('bau', `Baubeginn in ${w.systeme[sysId].name}: ${this.stName(st)}. Jetzt fehlt noch Material.`, { sys: sysId, ref: st.id, rang: 1, eigen: true });
   return Object.assign(ja('Baustelle angelegt'), { station: st });
@@ -591,6 +592,8 @@ Z.spielerMinute = function () {
     const zins = f.kredit * 0.0025; f.konto -= zins; this.buche(f.id, 'zinsen', -zins);
     if (f.konto > 20000) { const t = Math.min(f.kredit, (f.konto - 20000) * 0.05); f.kredit -= t; f.konto -= t; if (f.kredit < 1) { f.kredit = 0; this.melde('firma', 'Der Kredit ist abbezahlt.', { rang: 1, eigen: true }); } }
   }
+  // Ertrag jeder eigenen Station mitschreiben: Einnahmen − Einkauf − Lohn, auch zwischen eigenen Werken gerechnet
+  for (const st of this.meineStationen()) { st.bilanz = st.bilanz || []; st.bilanz.push(Math.round(st.ein - st.aus - (st.kosten || 0))); if (st.bilanz.length > 13) st.bilanz.shift(); }
   // Bilanz der letzten Minute wegschreiben
   let ein = 0, aus = 0;
   for (const k in f.fenster) { if (f.fenster[k] > 0) ein += f.fenster[k]; else aus -= f.fenster[k]; }
@@ -613,6 +616,7 @@ Z.spielerMinute = function () {
   }
   this.gebrauchtmarkt();
 };
+Z.stationJe = function (st) { const b = st.bilanz; return b && b.length > 1 ? (b[b.length - 1] - b[0]) / (b.length - 1) : null; };       // Cr je Minute, null = noch zu neu
 Z.gebrauchtmarkt = function () {
   const w = this.w, r = this.r;
   w.gebraucht = (w.gebraucht || []).filter(a => a.bis > w.zeit && this.st.get(a.st));

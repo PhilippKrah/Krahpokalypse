@@ -530,7 +530,7 @@ class Sim {
         for (const g in T.raus) { const n = T.raus[g] * st.stufe * bonus * m * f; lager[g] += n; this.erzeugt(st, g, n); }
       }
       st.ausl += (f - st.ausl) * 0.03;
-      const lohn = T.lohn * st.stufe * m * (0.35 + 0.65 * f);
+      const lohn = this.lohn(st) * m * (0.35 + 0.65 * f);
       F.konto -= lohn; st.kosten = (st.kosten || 0) + lohn;
       if (F.art === 'spieler') this.buche(st.firma, 'lohn', -lohn);
     } else if (st.typ === 'habitat') this.habitatSchritt(st, m, F, sys);
@@ -541,12 +541,14 @@ class Sim {
       st.ausl += (f / n - st.ausl) * 0.03;
       F.konto -= T.lohn * m;
     } else {
-      F.konto -= T.lohn * st.stufe * m;
-      if (F.art === 'spieler') { this.buche(st.firma, 'lohn', -T.lohn * st.stufe * m); st.kosten = (st.kosten || 0) + T.lohn * st.stufe * m; }
+      const lohn = this.lohn(st) * m; F.konto -= lohn;
+      if (F.art === 'spieler') { this.buche(st.firma, 'lohn', -lohn); st.kosten = (st.kosten || 0) + lohn; }
       if (st.typ === 'werft') this.werftSchritt(st, dt);
       if (st.typ === 'handel') { let v = 0, k = 0; for (const g in L) { v += lager[g]; k += L[g].kap; } st.ausl += (v / k - st.ausl) * 0.05; }
     }
   }
+  // Löhne je Minute bei voller Arbeit
+  lohn(st) { return D.STATIONEN[st.typ].lohn * st.stufe * (st.firma === this.w.spieler ? R.eigenLohn : 1); }
   erzeugt(st, g, n) {
     const m = this.w.markt[g];
     m.prod = (m.prod || 0) + n;

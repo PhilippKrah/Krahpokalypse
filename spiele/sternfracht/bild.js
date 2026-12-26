@@ -166,7 +166,7 @@ SF.Bild = class {
   // ---------- Eingabe ----------
   eingabe() {
     const c = this.app.canvas, z = this.zeiger;
-    let start = null, letzterTipp = 0, tx = 0, ty = 0, spur = [];
+    let start = null, letzterTipp = 0, tx = 0, ty = 0, spur = [], lang = 0;
     const pos = e => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     c.addEventListener('pointerdown', e => {
       if (e.button === 2) return;
@@ -174,6 +174,9 @@ SF.Bild = class {
       const p = pos(e); z.set(e.pointerId, p); this.tempoX = this.tempoY = 0; spur = [[performance.now(), p.x, p.y]];
       if (z.size === 1) start = { x: p.x, y: p.y, t: performance.now(), zug: false, art: e.pointerType }; else if (start) start.zug = true;
       if (this.beiBeruehrung) this.beiBeruehrung();
+      // Langes Drücken ist der Rechtsklick des Handys
+      clearTimeout(lang);
+      if (e.pointerType !== 'mouse' && z.size === 1 && this.beiRechts) lang = setTimeout(() => { if (!start || start.zug || z.size !== 1) return; start.zug = true; spur = []; this.beiRechts(this.treffer(p.x, p.y, true), p.x, p.y, this.inWelt(p.x, p.y)); }, 480);
     });
     c.addEventListener('pointermove', e => {
       const alt = z.get(e.pointerId); if (!alt) return;
@@ -191,7 +194,7 @@ SF.Bild = class {
     });
     const ende = (e, abbruch) => {
       if (!z.has(e.pointerId)) return;
-      const p = pos(e); z.delete(e.pointerId);
+      const p = pos(e); z.delete(e.pointerId); clearTimeout(lang);
       if (z.size) { spur = []; return; }
       if (!start) return;
       if (start.zug) { const a = spur[0], b = spur[spur.length - 1]; if (a && b && performance.now() - b[0] < 70 && b[0] - a[0] > 12) { this.tempoX = (b[1] - a[1]) / (b[0] - a[0]) * 1000; this.tempoY = (b[2] - a[2]) / (b[0] - a[0]) * 1000; } }
@@ -369,7 +372,7 @@ SF.Bild = class {
   // ---------- Stationen ----------
   zeichneStationen(z, dt) {
     const w = this.w, sim = this.sim, sp = w.spieler, bg = this.balkenG; bg.clear();
-    const klein = 0.5 + 0.5 * band(z, 0.014, 0.034), a0 = band(z, 0.0118, 0.0155), nahA = band(z, 0.05, 0.085), hoch = band(z, 0.09, 0.15);
+    const klein = 0.5 + 0.5 * band(z, 0.014, 0.034), a0 = band(z, 0.0118, 0.0155), nahA = band(z, 0.1, 0.165), hoch = band(z, 0.1, 0.17);
     for (const st of w.stationen) {
       let e = this.stationen.get(st.id);
       if (!e) { e = { st, sicht: false, plakette: this.platE.addChild(new PIXI.Container()) }; e.form = e.plakette.addChild(new PIXI.Sprite(T.form.kreis)); e.zeichen = e.plakette.addChild(new PIXI.Sprite(SF.zeichenTextur(SF.symbolVon[st.typ]))); e.form.anchor.set(0.5); e.zeichen.anchor.set(0.5); e.zeichen.scale.set(50 / 64); this.stationen.set(st.id, e); }

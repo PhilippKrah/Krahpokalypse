@@ -105,6 +105,18 @@ test('Kampfschiffe: begleiten, bewachen, jagen', () => {
   minuten(sim, 25); assert.ok(sim.ich().stat.piraten > 0 || c.tot || d.tot, 'Jäger haben nichts gefunden'); assert.deepEqual(faul(w), []);
 });
 
+test('Piratenjagd: zwei Jäger werden gestellt, einer Übermacht weicht die Korvette aus', () => {
+  for (const [rotte, stark] of [[['jaeger', 'jaeger'], false], [['korvette', 'korvette', 'jaeger', 'jaeger'], true]]) {
+    const sim = partie('habicht', { konto: 300000 }), w = sim.w, clan = w.firmen.find(q => q.art === 'piraten'), sys = w.systeme.find(q => !sim.stSys[q.id].some(z => z.abwehr)) || w.systeme[0];
+    const [s] = flotte(sim, w.stationen.find(q => q.typ === 'handel'), ['korvette']); sim.befiehl(s, { art: 'jagd' });
+    w.schiffe = w.schiffe.filter(q => q === s || SF.daten.SCHIFFE[q.typ].rolle !== 'kampf'); sim.sf = new Map(w.schiffe.map(q => [q.id, q])); w.verbaende = [];
+    const o = { dock: 0, sys: sys.id, warte: 60 }; Object.assign(s, o, { x: 3300, y: 3300, px: 3300, py: 3300, plan: [], ziel: null, weg: null, bahn: 0 });
+    const l = rotte.map((typ, i) => { const p = SF.neuesSchiff(w, typ, clan.id, 'pirat', sys.id, 4050, 3300 + i * 40, sim.r, { dock: 0, warte: 60, heimat: 0 }); sim.sf.set(p.id, p); return p; }); sim.sortiereSchiffe();
+    minuten(sim, 0.1); assert.ok(sim.istFeind(s.firma, clan.id)); assert.equal(!!s.meidet, stark, 'weicht aus: ' + !!s.meidet); assert.ok(s.feind, 'hat die Rotte nicht bemerkt');
+    if (stark) assert.ok(/stark/.test(s.hinweis)); else { minuten(sim, 3); assert.ok(!s.tot, 'verloren gegen zwei Jäger'); assert.ok((s.siege || 0) > 0 || l.some(p => p.tot), 'kein Treffer'); }
+  }
+});
+
 test('Geld: Kredit, Tilgung, Schutzgeld, Notkredit, neuer Kurier nach Totalverlust', () => {
   const sim = partie('hamster'), f = sim.ich(), w = sim.w;
   assert.ok(sim.nimmKredit(10000).ok); assert.equal(f.kredit, 10000); assert.equal(sim.nimmKredit(1e7).ok, false); assert.ok(sim.tilge(4000).ok); assert.equal(f.kredit, 6000);

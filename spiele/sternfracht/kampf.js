@@ -20,6 +20,22 @@ Z.kraftVon = function (liste) {
   for (const s of liste) { const T = D.SCHIFFE[s.typ]; d += T.schaden / T.takt; h += s.huelle + s.schild; }
   return Math.sqrt(d * h);
 };
+const trefferquote = (s, z) => z.typ === 'jaeger' ? GEGEN_JAEGER[s.typ] || 0.4 : z.typ === 'kurier' ? 0.7 : 0.92;
+// Aussichten eines Gefechts: über 1 heißt eher gewonnen. Rechnet anders als kraftVon mit, dass große Kaliber Jäger selten treffen.
+Z.chancen = function (wir, sie) {
+  const leben = l => l.reduce((n, s) => n + s.huelle + s.schild, 0);
+  const wucht = (l, auf, hp) => l.reduce((n, s) => n + D.SCHIFFE[s.typ].schaden / D.SCHIFFE[s.typ].takt * auf.reduce((m, z) => m + trefferquote(s, z) * (z.huelle + z.schild), 0) / hp, 0);
+  const a = leben(wir), b = leben(sie);
+  return !a ? 0 : !b ? 99 : Math.sqrt(wucht(wir, sie, b) * a / Math.max(1e-6, wucht(sie, wir, a) * b));
+};
+// Dasselbe für ein Schiff des Spielers an Ort und Stelle: mit allen, die denselben Gegner haben, und mit den Geschützen in Reichweite
+Z.stehtGut = function (s, z) {
+  const nah = (a, b, r) => Math.hypot(a.x - b.x, a.y - b.y) < r, sie = this.gegnerNahe(s.firma, s.sys, z.x, z.y, 800);
+  const wir = this.imSys[s.sys].filter(q => q === s || (!q.tot && !q.dock && !q.bahn && !q.rueckzug && !q.meidet && kampfschiff(q) && nah(q, s, 1000) && (q.firma === s.firma || (this.istFeind(q.firma, z.firma) && !this.istFeind(q.firma, s.firma)))));
+  let c = this.chancen(wir, sie);
+  for (const st of this.stSys[s.sys]) if (st.abwehr && nah(st, z, D.ABWEHR[st.abwehr].reichweite + 60)) c *= this.istFeind(st.firma, s.firma) ? 0.5 : this.istFeind(st.firma, z.firma) ? 1.35 : 1;
+  return c;
+};
 Z.kraftStation = st => Math.sqrt(D.ABWEHR[st.abwehr].schaden * (st.huelle + st.schild));
 Z.sicht = function (sysId, weit) { return weit * (D.SYSTEMARTEN[this.w.systeme[sysId].art].nebel ? 0.55 : 1); };
 // Kampfschiffe, die firma feindlich gesinnt sind, im Umkreis eines Punkts
@@ -36,7 +52,10 @@ Z.kampfSchritt = function (dt, takt) {
     const T = D.SCHIFFE[s.typ];
     if (s.schild < T.schild && z - (s.treffer || -99) > 8) s.schild = Math.min(T.schild, s.schild + T.schild * 0.06 * dt * (w.systeme[s.sys]._m.schild || 1));
     if (s.lade > 0) s.lade -= dt;
-    if (s.feind) { if (!(s.lade > 0) && !s.dock && !s.bahn) this.schiesse(s); }
+    if (s.feind) {
+      if (!(s.lade > 0) && !s.dock && !s.bahn) this.schiesse(s);
+      if ((takt + s.id) % 10 === 0 && !s.meidet && !s.dock && !s.bahn && selbst(s)) { const g = this.sf.get(s.feind); if (g && !g.tot && g.sys === s.sys && kampfschiff(g) && this.stehtGut(s, g) < 0.55) this.meide(s, g); }       // es kippt: raus hier
+    }
     else if ((takt + s.id) % 3 === 0 && T.rolle === 'kampf' && !s.dock && !s.bahn && !s.rueckzug) this.wache(s);
   }
   // Stationsgeschütze: ein Schuss je Sekunde
@@ -53,7 +72,7 @@ Z.wache = function (s) {
   if (s.rolle === 'pirat') { if (s.verband) return; }                       // Rotten entscheiden gemeinsam
   else if (s.rolle === 'spieler' && s.auftrag && (s.auftrag.art === 'flieg' || s.auftrag.art === 'angriff' || s.auftrag.art === 'erobern' || s.auftrag.art === 'pluendern')) return;
   const eigen = s.rolle === 'spieler';
-  const reich = this.sicht(s.sys, s.rolle === 'polizei' ? 1150 : 900);
+  const reich = this.sicht(s.sys, eigen ? 1300 : s.rolle === 'polizei' ? 1150 : 900);
   const heim = this.w.systeme[s.sys].besitzer === s.firma;
   let best = null, bw = 0;
   for (const z of this.imSys[s.sys]) {
@@ -74,19 +93,27 @@ Z.wache = function (s) {
     const wir = this.kraftVon(this.imSys[s.sys].filter(q => q.firma === s.firma && !q.tot && !q.dock && !q.bahn && kampfschiff(q) && Math.hypot(q.x - s.x, q.y - s.y) < 900));
     if (wir < sie * 0.65) return;
   }
+  // Eigene Schiffe auf Jagd oder Wache lassen sich nur auf Kämpfe ein, die zu gewinnen sind. Geleitschutz bleibt beim Schützling.
+  if (eigen && this.stehtGut(s, best) < 0.9) { if (!s.folgt) this.meide(s, best); return; }
   this.greifeAn(s, best.id);
+};
+// Einer Übermacht ausweichen: zur nächsten Auffahrt, Station oder zum Tor. Wer jagt, sucht danach woanders weiter.
+Z.meide = function (s, z) {
+  const a = s.auftrag;
+  if (a && a.art === 'jagd' && !a.schiff) { a.weg = [s.sys, Math.round(this.w.zeit) + 150]; this.denkeJagd(s, a, D.SCHIFFE[s.typ]); }
+  s.meidet = 1; s.feind = z.id; s.flucht = null; s.ab = 0; s.form = 0; s.hinweis = 'Rotte zu stark, hält Abstand';
 };
 Z.greifeAn = function (s, id) {
   if (s.feind === id || s.tot) return;
   s.feind = id; s.anker = [Math.round(s.x), Math.round(s.y)]; s.ab = 0; s.form = 0;
 };
-Z.loseZiel = function (s) { s.feind = 0; s.ab = 0; s.weg = null; s.flucht = null; };
+Z.loseZiel = function (s) { s.feind = 0; s.ab = 0; s.weg = null; s.flucht = null; s.meidet = 0; };
 
 // ---------- Flug im Kampf ----------
 // true: Bewegung erledigt, false: weiter mit dem normalen Plan
 Z.kampfFlug = function (s, dt) {
   const z = this.sf.get(s.feind) || this.st.get(s.feind), T = D.SCHIFFE[s.typ];
-  if (T.rolle !== 'kampf') return this.fliehe(s, z, dt);
+  if (T.rolle !== 'kampf' || s.meidet) return this.fliehe(s, z, dt);
   if (s.bahn) return false;
   const statt = z && !z.plan;
   if (!z || z.sys !== s.sys || z.tot || (!statt && (z.dock || z.bahn))) { this.loseZiel(s); return false; }
@@ -119,7 +146,7 @@ Z.kampfFlug = function (s, dt) {
 
 // Frachter und Schürfer: zur nächsten Auffahrt, Station oder zum Tor, möglichst nicht am Verfolger vorbei
 Z.fliehe = function (s, z, dt) {
-  if (s.bahn || s.dock || !z || z.sys !== s.sys || z.tot || Math.hypot(z.x - s.x, z.y - s.y) > 1900 || (z.feind !== s.id && this.w.zeit - (s.treffer || 0) > 4)) { s.feind = 0; s.flucht = null; s.weg = null; return false; }
+  if (s.bahn || s.dock || !z || z.sys !== s.sys || z.tot || Math.hypot(z.x - s.x, z.y - s.y) > 1900 || (z.feind !== s.id && !s.meidet && this.w.zeit - (s.treffer || 0) > 4)) { s.feind = 0; s.flucht = null; s.weg = null; s.meidet = 0; return false; }
   const T = D.SCHIFFE[s.typ];
   if (!s.flucht) {
     // Bergbau unterbrechen: nach der Flucht erst wieder zum Feld zurück
@@ -142,7 +169,7 @@ Z.fliehe = function (s, z, dt) {
   const f = s.flucht;
   // Treffer im Triebwerk: Wer gerade beschossen wird, kommt kaum vom Fleck
   if (!this.flieg(s, f.x, f.y, dt, f.art === 'station' ? 130 : 110, false, T.v * (this.w.zeit - (s.treffer || -99) < 2.5 ? 0.62 : 1.12))) return true;
-  s.flucht = null; s.feind = 0; s.weg = null;
+  s.flucht = null; s.feind = 0; s.weg = null; s.meidet = 0;
   if (f.art === 'station') { const st = this.st.get(f.id); if (st) { s.ziel = null; this.docke(s, st); s.warte += 9; } }
   else if (f.art === 'bahn') {
     // ein Stück mitfahren, danach neu planen
@@ -189,6 +216,8 @@ Z.stationFeuert = function (st) {
   if (trifft) this.treffe(ziel, A.schaden * this.r.von(0.8, 1.2), st);
 };
 
+// Entscheidet dieses Schiff des Spielers selbst, ob es kämpft? Wer einen klaren Befehl hat, führt ihn aus.
+const selbst = s => s.rolle === 'spieler' && kampfschiff(s) && !s.folgt && !(s.auftrag && ['flieg', 'angriff', 'erobern', 'pluendern', 'begleiten'].includes(s.auftrag.art));
 // von: Schiff oder Station, von der der Schuss kam
 Z.treffe = function (z, n, von) {
   const T = D.SCHIFFE[z.typ], zeit = this.w.zeit, frisch = zeit - (z.treffer || -99) > 25;
@@ -204,8 +233,8 @@ Z.treffe = function (z, n, von) {
       if (!z.stur && this.r.chance(0.8)) this.wirfAb(z, this.r.von(0.6, 0.95), von);
     }
   } else {
-    if (!z.feind && von.plan) this.greifeAn(z, von.id);
-    if (z.huelle < T.huelle * 0.3 && !z.rueckzug && !z.stur && !(z.auftrag && z.auftrag.art === 'erobern' && z.huelle > T.huelle * 0.15)) this.ziehZurueck(z);
+    if (!z.feind && von.plan) { if (selbst(z)) this.wache(z); else this.greifeAn(z, von.id); }
+    if (z.huelle < T.huelle * (z.rolle === 'spieler' ? 0.4 : 0.3) && !z.rueckzug && !z.stur && !(z.auftrag && z.auftrag.art === 'erobern' && z.huelle > T.huelle * 0.15)) this.ziehZurueck(z);
   }
 };
 // Erster Treffer nach längerer Ruhe: Umfeld reagiert
@@ -392,8 +421,7 @@ Z.raubzug = function (v, l, L) {
   if (v.phase !== 'heim' && !L.bahn && !L.dock) {
     const g = this.gegnerNahe(v.firma, L.sys, L.x, L.y, 1300);
     if (g.length) {
-      const wir = this.kraftVon(l), sie = this.kraftVon(g);
-      if (sie > wir * 1.05) { heim(); return; }
+      if (this.chancen(l, g) < 0.68) { heim(); return; }              // etwas Übermut gehört zum Beruf
       if (v.phase !== 'anfahrt') for (const s of l) if (!s.feind) { const q = g.sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (Math.hypot(q.x - s.x, q.y - s.y) < 800) this.greifeAn(s, q.id); }
     }
   }
@@ -541,9 +569,11 @@ Z.clanKI = function (f) {
   if (z < (f.naechsterZug || 0)) return;
   const bereit = schiffe.filter(s => s.dock === nest.id && !s.verband && s.huelle > D.SCHIFFE[s.typ].huelle * 0.8 && this.ladungSumme(s) < 1).sort((a, b) => D.SCHIFFE[b.typ].preis - D.SCHIFFE[a.typ].preis);
   if (bereit.length < 2 || (bereit.length < 3 && schiffe.length > 3)) return;
-  f.naechsterZug = z + this.r.von(130, 260) / H.piraten;
+  f.naechsterZug = z + this.r.von(110, 230) / H.piraten;
   const grossmacht = f.macht > 4.5 && bereit.length >= 4 && this.r.chance(0.35);
-  const leute = bereit.slice(0, grossmacht ? 6 : Math.min(bereit.length, 3 + Math.floor(this.r.z() * Math.min(3, f.macht * 0.5))));
+  // Nicht jede Rotte ist eine Streitmacht: Mal ziehen zwei, drei Jäger auf eigene Faust los. Denen kann auch eine einzelne Korvette das Handwerk legen.
+  const jaeger = bereit.filter(s => s.typ === 'jaeger'), klein = !grossmacht && jaeger.length >= 2 && this.r.chance(0.45);
+  const leute = klein ? jaeger.slice(0, 2 + (this.r.chance(0.4) ? 1 : 0)) : bereit.slice(0, grossmacht ? 6 : Math.min(bereit.length, 3 + Math.floor(this.r.z() * Math.min(3, f.macht * 0.5))));
   if (grossmacht) {
     const wir = this.kraftVon(leute);
     const ziele = w.stationen.filter(s => s.firma !== f.id && !s.bau && s.typ !== 'nest' && s.typ !== 'militaer' && s.typ !== 'werft' && this.istFeind(f.id, s.firma) && this.spruenge[nest.sys][s.sys] <= 4 && this.kraftStation(s) < wir * 0.5

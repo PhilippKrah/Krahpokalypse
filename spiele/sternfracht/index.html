@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!--
+  Sternfracht (Arbeitstitel) – eine lebendige Weltraum-Wirtschaft in 2D.
+  Statisch, ohne Build. Reihenfolge der Skripte: Daten, Simulation, Karte, Oberfläche, Start.
+  Was wo steht, erklärt der Kopf jeder Datei; Stellschrauben (Preise, Rezepte, Tempo) stehen alle in daten.js.
+-->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Sternfracht</title>
+    <meta name="description" content="Weltraum-Wirtschaftssimulation: ein Frachter, zwölf Sonnen, und alle anderen wollen auch verdienen.">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#04060c">
+    <link rel="icon" href="symbol-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="symbol-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Sternfracht">
+    <link rel="stylesheet" href="stil.css">
+</head>
+<body class="titel">
+<div id="karte"></div>
+
+<header id="kopf">
+    <button id="konto" data-a="reiter" data-s="firma" aria-label="Konto und Firma"><b></b><small></small></button>
+    <div id="tempo" role="group" aria-label="Geschwindigkeit">
+        <button data-a="tempo" data-t="0" aria-label="Pause" title="Pause (Leertaste)"></button>
+        <button data-a="tempo" data-t="1" aria-label="Einfaches Tempo" title="Taste 1">1×</button>
+        <button data-a="tempo" data-t="3" aria-label="Dreifaches Tempo" title="Taste 2">3×</button>
+        <button data-a="tempo" data-t="10" aria-label="Zehnfaches Tempo" title="Taste 3">10×</button>
+    </div>
+    <button id="glocke" class="rund" data-a="nachrichten" aria-label="Nachrichten"></button>
+</header>
+
+<div id="meldungen" role="status" aria-live="polite"></div>
+<div id="kartenknoepfe">
+    <button class="rund" id="k-ebenen" data-a="ebenen" aria-label="Ebenen: Handelswege, Gefahr"></button>
+    <button class="rund" id="k-galaxie" data-a="galaxie" aria-label="Ganze Galaxie zeigen"></button>
+</div>
+
+<section id="blatt" aria-label="Einzelheiten">
+    <div id="blattkopf">
+        <button class="rund leer" id="b-zurueck" data-a="zurueck" aria-label="Zurück"></button>
+        <div id="blatttitel"></div>
+        <button class="rund leer" data-a="zu" id="b-zu" aria-label="Schließen"></button>
+    </div>
+    <div id="inhalt" tabindex="-1"></div>
+</section>
+<section id="modus" hidden aria-live="polite"></section>
+
+<nav id="nav" aria-label="Bereiche">
+    <button data-a="reiter" data-s="flotte"></button>
+    <button data-a="reiter" data-s="stationen"></button>
+    <button data-a="reiter" data-s="markt"></button>
+    <button data-a="reiter" data-s="welt"></button>
+    <button data-a="reiter" data-s="firma"></button>
+</nav>
+
+<div id="menue" role="menu" hidden></div>
+<div id="hinweis" role="status" aria-live="polite"></div>
+<div id="titelbild"></div>
+<div id="frage" hidden></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#fff">Sternfracht braucht JavaScript.</p></noscript>
+
+<script src="pixi.min.js"></script>
+<script src="daten.js"></script>
+<script src="kern.js"></script>
+<script src="galaxie.js"></script>
+<script src="sim.js"></script>
+<script src="ki.js"></script>
+<script src="politik.js"></script>
+<script src="kampf.js"></script>
+<script src="ereignisse.js"></script>
+<script src="spieler.js"></script>
+<script src="symbole.js"></script>
+<script src="texturen.js"></script>
+<script src="bild.js"></script>
+<script src="ton.js"></script>
+<script src="speicher.js"></script>
+<script src="oberflaeche.js"></script>
+<script src="seiten.js"></script>
+<script src="start.js"></script>
+</body>
+</html>
