@@ -161,7 +161,7 @@ SF.ladeTexturen = function () {
   for (const f in form) for (const voll of [0, 1]) (voll ? T.formVoll : T.form)[f] = textur(96, 96, c => { c.beginPath(); form[f](c); c.closePath(); c.fillStyle = voll ? 'rgba(255,255,255,.95)' : '#182338'; c.fill(); c.lineJoin = 'round'; c.lineWidth = voll ? 4 : 7; c.strokeStyle = '#fff'; c.stroke(); });
   T.zeichen = {};
   for (const n of Object.keys(SF.symbole)) T.zeichen[n] = null;
-  T.kiste = textur(48, 48, c => { c.fillStyle = '#fff'; c.strokeStyle = 'rgba(2,5,12,.9)'; c.lineWidth = 4; c.beginPath(); c.roundRect(10, 10, 28, 28, 5); c.stroke(); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(10, 21, 28, 6); c.fillRect(21, 10, 6, 28); });
+  T.kiste = textur(48, 48, c => { c.fillStyle = '#fff'; c.strokeStyle = 'rgba(2,5,12,.9)'; c.lineWidth = 4; c.beginPath(); c.rect(10, 10, 28, 28); c.stroke(); c.fill(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(10, 21, 28, 6); c.fillRect(21, 10, 6, 28); });
   T.torfern = textur(64, 64, c => { c.strokeStyle = 'rgba(2,5,12,.8)'; c.lineWidth = 11; c.beginPath(); c.arc(32, 32, 22, 0, 7); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 5; c.beginPath(); c.arc(32, 32, 22, 0, 7); c.stroke(); c.fillStyle = verlauf(c, 32, [[0, 0.75], [0.4, 0.2], [0.6, 0]]); c.fillRect(0, 0, 64, 64); });
   T.loch = textur(512, 512, c => {
     // Schwarzes Loch: glühende Scheibe, davor der Schatten, darüber der gebeugte Lichtring

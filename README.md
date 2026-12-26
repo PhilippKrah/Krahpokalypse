@@ -5,6 +5,7 @@ Private Familien-Anwendungen, als statische Seiten über Vercel veröffentlicht.
 - **Familien-Planer** (`index.html`) — gemeinsame Aufgabenliste mit Supabase als Backend
 - **Apps** (`apps/`) — Startmenü über alle Anwendungen
 - **Der Gutsverwalter** (`spiele/foerster/`) — Spiel, wird aus einem separaten Repo hierher veröffentlicht
+- **Sternfracht** (`spiele/sternfracht/`) — Spiel, Weltraum-Wirtschaftssimulation, wird hier entwickelt
 
 Kein Build-Schritt, keine Abhängigkeiten. Lokal ansehen:
 

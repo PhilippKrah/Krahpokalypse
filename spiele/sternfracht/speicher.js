@@ -33,12 +33,14 @@ P.entpacke = async function (t) {
   if (t.startsWith('j:')) return t.slice(2);
   if (!t.startsWith('g:')) throw new Error('Das ist kein Spielstand');
   if (typeof DecompressionStream === 'undefined') throw new Error('Dieser Browser ist zu alt für den gepackten Stand');
-  const s = atob(t.slice(2)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  try {
+    const s = atob(t.slice(2)), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  } catch (e) { throw new Error('Dieser Spielstand ist beschädigt'); }
 };
 // Text → Welt. Ändert sich das Format, wird D.VERSION erhöht und hier umgebaut.
 P.welt = function (text) {
-  const w = JSON.parse(text);
+  let w; try { w = JSON.parse(text); } catch (e) { throw new Error('Dieser Spielstand ist beschädigt'); }
   if (!w || !Array.isArray(w.systeme) || !w.firmen || !w.spieler) throw new Error('Das ist kein Spielstand');
   if (w.version > SF.daten.VERSION) throw new Error('Dieser Stand kommt aus einer neueren Fassung. Seite neu laden, dann geht es.');
   return w;
@@ -57,10 +59,15 @@ function schreibe(m, daten) {
 P.neu = (name, farbe, haerte) => ({ id: kennung(), name, farbe, haerte, wert: 0, zeit: 0, am: Date.now(), nr: 0, wolke: null });
 // sofort: erst roh und ohne Warten schreiben, weil die Seite gleich weg sein kann
 // Liefert 'ok', 'voll' (kein Platz) oder 'fremd' (dieselbe Partie läuft in einem zweiten Fenster weiter)
+let zuletzt = { id: '', kern: '' };
 P.sichere = async function (sim, m, sofort) {
   const da = P.liste().find(q => q.id === m.id);
   if (da && da.nr > m.nr) return 'fremd';
-  const f = sim.ich(), text = sim.sichere(), nr = ++m.nr;
+  const f = sim.ich(), text = sim.sichere(), kern = text.replace(/"blick":\{[^}]*\}/, '');
+  // Seit dem letzten Mal ist nichts passiert: kein neuer Stand. Sonst sähe ein Handy, das nur offen herumlag, so aus, als wäre dort weitergespielt worden.
+  if (zuletzt.id === m.id && zuletzt.kern === kern && m.daten) return 'ok';
+  zuletzt = { id: m.id, kern };
+  const nr = ++m.nr;
   m.am = Date.now(); m.name = f.name; m.wert = Math.round(sim.firmenWert(f)); m.zeit = Math.round(sim.w.zeit - f.seit); m.daten = null;
   let ok = true; if (sofort) ok = schreibe(ohne(m), 'j:' + text);
   const p = await P.packe(text);
@@ -89,7 +96,7 @@ P.importiere = async function (datei) {
 
 // ---------- Familien-Konto ----------
 // lage: 'aus' (nicht angemeldet) · 'an' · 'weg' (kein Netz oder Fehler) · 'streit' (ein anderes Gerät hat weitergespielt)
-const K = P.konto = { lage: 'aus', uid: null, partien: [], am: 0 };
+const K = P.konto = { lage: 'aus', uid: null, partien: [], am: 0 }, KOPF = 'partie,titel,farbe,haerte,wert,spielzeit,geraet,fassung,aktualisiert';
 let db = null, laeuft = null;
 const angemeldet = () => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i))) return true; } catch (e) { /* privat */ } return false; };
 const lade = () => window.supabase ? Promise.resolve() : new Promise((ok, nein) => { const s = document.createElement('script'); s.src = BIBLIOTHEK; s.integrity = PRUEFSUMME; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => nein(new Error('Bibliothek nicht erreichbar')); document.head.append(s); });
@@ -99,12 +106,12 @@ P.verbinde = async function () {
   try {
     await lade();
     // keepalive: Der letzte Stand kommt auch noch an, wenn die Seite gerade geschlossen wird (Browser erlauben das bis 64 KB)
-    db = db || window.supabase.createClient(ADRESSE, SCHLUESSEL, { global: { fetch: (u, o) => fetch(u, o && typeof o.body === 'string' && o.body.length < 60000 ? Object.assign({ keepalive: true }, o) : o) } });
+    const erst = !db; db = db || window.supabase.createClient(ADRESSE, SCHLUESSEL, { global: { fetch: (u, o) => fetch(u, o && typeof o.body === 'string' && o.body.length < 60000 ? Object.assign({ keepalive: true }, o) : o) } });
     const { data: { session } } = await db.auth.getSession();
     if (!session) { K.lage = 'aus'; return K; }
     K.uid = session.user.id;
-    db.auth.onAuthStateChange((was, s) => { if (!s) { K.lage = 'aus'; K.uid = null; } });
-    const { data, error } = await db.from(TABELLE).select('partie,titel,farbe,haerte,wert,spielzeit,geraet,fassung,aktualisiert').eq('user_id', K.uid).order('aktualisiert', { ascending: false });
+    if (erst) db.auth.onAuthStateChange((was, s) => { if (!s) { K.lage = 'aus'; K.uid = null; } });
+    const { data, error } = await db.from(TABELLE).select(KOPF).eq('user_id', K.uid).order('aktualisiert', { ascending: false });
     if (error) throw error;
     K.partien = data; K.lage = 'an';
   } catch (e) { console.warn('Familien-Konto:', e.message || e); K.lage = 'weg'; }
@@ -129,11 +136,18 @@ P.hole = async function (c) {
   if (error || !data) throw new Error('Das Familien-Konto antwortet nicht');
   const text = await P.entpacke(data.daten), da = P.liste().find(q => q.id === c.partie), nr = (da ? da.nr : 0) + 1;
   const m = { id: c.partie, name: c.titel, farbe: c.farbe, haerte: c.haerte, wert: c.wert, zeit: c.spielzeit, am: Date.parse(c.aktualisiert), nr, wolke: { fassung: data.fassung, nr } };
-  schreibe(m, data.daten);
+  if (!schreibe(m, data.daten)) throw new Error('Der Speicher dieses Browsers ist voll');
+  if (K.lage === 'streit') K.lage = 'an';
   return { m, text };
 };
+// Hat inzwischen ein anderes Gerät weitergespielt? Liefert den Kopf des Stands im Konto oder null
+P.neueres = async function (m) {
+  if (!db || !K.uid || !m.wolke) return null;
+  const { data: c, error } = await db.from(TABELLE).select(KOPF).eq('user_id', K.uid).eq('partie', m.id).maybeSingle();
+  return error || !c || c.fassung === m.wolke.fassung || selbst(c.geraet) ? null : c;
+};
 // Beim Streit zwischen zwei Ständen: dieser hier soll gelten
-P.dieserGilt = function (m, c) { m.wolke = { fassung: c.fassung, nr: -1 }; schreibe(m); };
+P.dieserGilt = function (m, c) { m.wolke = { fassung: c.fassung, nr: -1 }; schreibe(ohne(m)); if (K.lage === 'streit') K.lage = 'an'; };
 // Stand hochladen. Nie zwei gleichzeitig; ohne Neues passiert nichts.
 P.hinauf = function (m) {
   if (K.lage !== 'an' && K.lage !== 'weg' || !db || !K.uid || !m.daten || (m.wolke && m.wolke.nr === m.nr)) return Promise.resolve(false);

@@ -46,8 +46,8 @@ button:disabled { cursor: default; }
 
 /* ---------- Blatt ---------- */
 #blatt { position: fixed; z-index: 25; left: 0; right: 0; bottom: calc(var(--nav) + var(--unten)); height: 0; background: var(--blatt); border-radius: 16px 16px 0 0; border-top: 1px solid var(--linie); display: flex; flex-direction: column; overflow: hidden; visibility: hidden; transition: height .24s cubic-bezier(.2, .8, .3, 1), visibility 0s .24s; }
-body[data-blatt="halb"] #blatt { height: 46dvh; }
-body[data-blatt="voll"] #blatt { height: calc(100dvh - var(--nav) - var(--unten) - var(--oben) - var(--kopf) - 4px); }
+body[data-blatt="halb"] #blatt { height: 46vh; height: 46dvh; }
+body[data-blatt="voll"] #blatt { height: calc(100vh - var(--nav) - var(--unten) - var(--oben) - var(--kopf) - 4px); height: calc(100dvh - var(--nav) - var(--unten) - var(--oben) - var(--kopf) - 4px); }
 body[data-blatt="halb"] #blatt, body[data-blatt="voll"] #blatt { visibility: visible; transition: height .24s cubic-bezier(.2, .8, .3, 1); }
 #blatt.zieht { transition: none !important; }
 #blattkopf { flex: none; display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 8px 8px 4px 14px; position: relative; touch-action: none; cursor: grab; }

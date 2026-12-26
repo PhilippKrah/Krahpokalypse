@@ -415,11 +415,13 @@ Z.nachAngriff = function (z, von) {
   if (!sp) return;
   if (z.firma === sp) {
     w.regie.letzterAngriff = w.zeit;
-    // Je Schiff höchstens eine Meldung in anderthalb Minuten, und nur die erste in einem System wird eingeblendet
+    // Je Schiff höchstens eine Meldung in anderthalb Minuten, und nur die erste in einem System wird eingeblendet.
+    // Kampfschiffe, die ihren Gegner selbst gesucht haben, schlagen gar keinen Alarm: Das ist ihr Beruf.
     if (w.zeit - (z.alarm || -999) < 90) return;
     z.alarm = w.zeit;
-    const a = w.regie.alarm = w.regie.alarm || {}, laut = w.zeit - (a[z.sys] || -999) > 60; a[z.sys] = w.zeit;
-    this.melde('angriff', `„${z.name}“ wird in ${w.systeme[z.sys].name} angegriffen. Angreifer: ${w.firmen[von.firma].kurz || w.firmen[von.firma].name}.`, { sys: z.sys, x: Math.round(z.x), y: Math.round(z.y), ref: z.id, rang: laut ? 2 : 1, eigen: true });
+    const beruf = kampf(z) && (z.feind || (z.auftrag && ['jagd', 'angriff', 'erobern', 'pluendern', 'ueberfall'].includes(z.auftrag.art)));
+    const a = w.regie.alarm = w.regie.alarm || {}, laut = !beruf && w.zeit - (a[z.sys] || -999) > 60; if (!beruf) a[z.sys] = w.zeit;
+    this.melde('angriff', `„${z.name}“ wird in ${w.systeme[z.sys].name} angegriffen. Angreifer: ${w.firmen[von.firma].kurz || w.firmen[von.firma].name}.`, { sys: z.sys, x: Math.round(z.x), y: Math.round(z.y), ref: z.id, rang: laut ? 2 : 0, eigen: true });
   } else if (von.firma === sp && von.plan) {
     const art = w.firmen[z.firma].art;
     if (art === 'piraten') { this.rufAendern(z.firma, -4); return; }

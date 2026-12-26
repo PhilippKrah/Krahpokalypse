@@ -83,7 +83,7 @@ function laufVor(ms) { const t = performance.now(); vor.effekteAn = false; while
 
 // ---------- Partie ----------
 function beginne(s, m, neu) {
-  sim = s; partie = m; amTitel = false; vor = null; kaputt = false; sammel = 0; streitGesagt = false; letzteSicherung = letzteWolke = performance.now();
+  sim = s; partie = m; amTitel = false; vor = null; kaputt = false; sammel = 0; letzteSicherung = letzteWolke = performance.now();
   sim.effekteAn = true; sim.fx.length = 0;
   document.body.classList.remove('titel'); $('titelbild').innerHTML = ''; $('titelbild')._html = null;
   if (U.bild.sim !== sim) U.bild.setze(sim);
@@ -94,24 +94,40 @@ function beginne(s, m, neu) {
     U.oeffne('schiff', { id: erstes.id }, { wurzel: true }); U.bild.fliegeZuObjekt({ art: 'schiff', id: erstes.id }, 0.11, true);
   } else {
     U.ungelesen = 0;
-    if (k) U.bild.fliegeZu({ x: k.x, y: k.y }, k.z, 0); else U.bild.zeigeSystem(sim.ich().heimat, 0);
+    if (k) U.bild.fliegeZu({ x: k.x, y: k.y }, k.z / 1e5, 0); else U.bild.zeigeSystem(sim.ich().heimat, 0);
   }
   U.bereiche();
 }
 
 // ---------- Sichern ----------
-let letzteSicherung = 0, letzteWolke = 0, streitGesagt = false, gesichert = 0, fremd = false;
+let letzteSicherung = 0, letzteWolke = 0, gesichert = 0, fremd = false, fragt = false;
 async function sichere(sofort) {
   if (!sim || !partie || kaputt || fremd) return;
   letzteSicherung = performance.now();
-  const k = U.bild.kam; sim.w.blick = { x: Math.round(k.x), y: Math.round(k.y), z: Math.round(k.z * 1e5) / 1e5 };
+  const k = U.bild.kam; sim.w.blick = { x: Math.round(k.x), y: Math.round(k.y), z: Math.round(k.z * 1e5) };       // z in Hunderttausendsteln: Der Stand rundet auf wenige Nachkommastellen
   let e; try { e = await P.sichere(sim, partie, sofort); } catch (f) { console.error(f); e = 'voll'; }
   if (e === 'fremd') { fremd = true; U.setzeTempo(0, true); U.frage({ titel: 'Hier geht es nicht weiter', text: 'Diese Firma läuft in einem anderen Fenster. Dort wird gesichert, hier nicht mehr.', knoepfe: [['Zum Titelbild', true, 'haupt']] }).then(() => location.reload()); return; }
   if (e === 'voll') { U.sag('Der Stand passt nicht in den Speicher dieses Browsers. Sichere ihn unter Firma, Spiel als Datei.', 'nein'); return; }
   gesichert = Date.now();
-  if (sofort || performance.now() - letzteWolke > 180000) { letzteWolke = performance.now(); await P.hinauf(partie); if (P.konto.lage === 'streit' && !streitGesagt) { streitGesagt = true; U.sag('Auf einem anderen Gerät wurde weitergespielt. Hier wird nur noch auf diesem Gerät gesichert.', 'nein'); } }
+  if (sofort || performance.now() - letzteWolke > 120000) { letzteWolke = performance.now(); await P.hinauf(partie); if (P.konto.lage === 'streit' && !document.hidden) nachsehen(); }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { sichere(true); wachLos(); } else letzt = performance.now(); });
+// War inzwischen ein anderes Gerät dran? Dann fragen, welcher Stand gelten soll. Beide Wege führen ohne Umweg weiter.
+async function nachsehen() {
+  if (!sim || !partie || kaputt || fremd || fragt || P.konto.lage === 'aus') return;
+  const m = partie, c = await P.neueres(m).catch(() => null); if (!c || fragt || partie !== m) return;
+  fragt = true; const tempo = U.tempo, dort = P.geraetName(c.geraet), f = sim.ich(); U.setzeTempo(0, true);
+  const a = await U.frage({ titel: `Auf dem ${dort} ging es weiter`, text: `Dort: ${F.kurz(c.wert)} Cr wert, ${spielzeit(c.spielzeit)}. Hier: ${F.kurz(sim.firmenWert(f))} Cr wert, ${spielzeit(sim.w.zeit - f.seit)}. Der andere Stand wird überschrieben.`, knoepfe: [['Diesen hier', 'hier'], [`Den vom ${dort}`, 'konto', 'haupt']] });
+  fragt = false;
+  if (a === 'konto') { try { const { m: n, text } = await P.hole(c); beginne(new SF.Sim(P.welt(text)), n, false); } catch (e) { U.sag(e.message, 'nein'); } }
+  else { if (a === 'hier') P.dieserGilt(m, c); U.setzeTempo(tempo, true); }
+}
+addEventListener('storage', e => { if (e.key === 'sternfracht.partien' && partie && !fremd && P.liste().some(q => q.id === partie.id && q.nr > partie.nr)) sichere(false); });       // ein zweites Fenster hat gerade gesichert
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { if (!fragt) sichere(true); wachLos(); return; }
+  letzt = performance.now();
+  if (amTitel || P.konto.lage === 'aus' || P.konto.lage === 'weg') await P.verbinde();        // vielleicht inzwischen angemeldet oder wieder im Netz
+  if (amTitel) zeichneTitel(); else nachsehen();
+});
 addEventListener('pagehide', () => sichere(true));
 addEventListener('resize', () => { if (amTitel && vor) { U.raender(); U.bild.zeigeGalaxie(0); } });
 
@@ -120,7 +136,7 @@ S.spiel = {
   html() {
     const o = U.optionen, K = P.konto, an = (n, a, text) => `<button class="zeile" data-a="${a}" data-n="${n}" role="switch" aria-checked="${!!o[n]}"><span class="zt"><b>${text[0]}</b><small>${text[1]}</small></span><span class="schalter ${o[n] ? 'an' : ''}"></span></button>`;
     const voll = document.fullscreenEnabled ? `<div class="reihe"><button class="kn" data-a="vollbild">${document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild'}</button></div>` : '';
-    return `<div class="liste">${an('ton', 'tonAn', ['Ton', 'Kurze Klänge bei Überfall, Gewinn und Fertigem'])}${an('bremse', 'schalte', ['Bei Überfall bremsen', 'Geht auf einfaches Tempo, wenn deine Leute angegriffen werden'])}${an('sparsam', 'schalte', ['Strom sparen', 'Weniger Bilder je Sekunde, etwas gröber'])}</div>${voll}<h3>Spielstand</h3><p>${gesichert ? `Gesichert ${wann(gesichert)}` : 'Noch nicht gesichert'}, ${K.lage === 'an' ? 'auf diesem Gerät und im Familien-Konto.' : K.lage === 'streit' ? 'nur auf diesem Gerät: Im Familien-Konto liegt ein Stand von einem anderen.' : K.lage === 'weg' ? 'auf diesem Gerät. Das Familien-Konto ist gerade nicht erreichbar.' : 'auf diesem Gerät.'} <span class="leise">Das passiert von selbst, auch beim Schließen. Die Welt wartet dann auf dich.</span></p><div class="raster"><button class="kn" data-a="jetztSichern">${sym('haken')}<span>Jetzt sichern</span></button><button class="kn" data-a="alsDatei">${sym('kiste')}<span>Als Datei sichern</span></button></div><div class="reihe"><button class="kn" data-a="zumTitel">Zum Titelbild</button></div><h3>Tasten</h3><table class="tab"><tr><td>Pause</td><td>Leertaste</td></tr><tr><td>Tempo 1×, 3×, 10×</td><td>1, 2, 3</td></tr><tr><td>Ganze Galaxie</td><td>G</td></tr><tr><td>Handelswege, Gefahr</td><td>R</td></tr><tr><td>Flotte, Stationen, Markt, Welt, Firma</td><td>F, S, M, W, K</td></tr><tr><td>Befehle fürs gewählte Schiff</td><td>Rechtsklick</td></tr></table>`;
+    return `<div class="liste">${an('ton', 'tonAn', ['Ton', 'Kurze Klänge bei Überfall, Gewinn und Fertigem'])}${an('bremse', 'schalte', ['Bei Überfall bremsen', 'Geht auf einfaches Tempo, wenn deine Leute angegriffen werden'])}${an('sparsam', 'schalte', ['Strom sparen', 'Weniger Bilder je Sekunde, etwas gröber'])}</div>${voll}<h3>Spielstand</h3><p>${gesichert ? `Gesichert ${wann(gesichert)}` : 'Noch nicht gesichert'}, ${K.lage === 'an' ? 'auf diesem Gerät und im Familien-Konto.' : K.lage === 'streit' ? 'nur auf diesem Gerät: Im Familien-Konto liegt ein Stand von einem anderen.' : K.lage === 'weg' ? 'auf diesem Gerät. Das Familien-Konto ist gerade nicht erreichbar.' : 'auf diesem Gerät.'} <span class="leise">Das passiert von selbst, auch beim Schließen. Die Welt wartet dann auf dich.</span></p><div class="raster"><button class="kn" data-a="jetztSichern">${sym('haken')}<span>Jetzt sichern</span></button><button class="kn" data-a="alsDatei">${sym('kiste')}<span>Als Datei sichern</span></button></div><div class="reihe"><button class="kn" data-a="zumTitel">Zum Titelbild</button></div>${matchMedia('(pointer: fine)').matches ? `<h3>Tasten</h3><table class="tab"><tr><td>Pause</td><td>Leertaste</td></tr><tr><td>Tempo 1×, 3×, 10×</td><td>1, 2, 3</td></tr><tr><td>Ganze Galaxie</td><td>G</td></tr><tr><td>Handelswege, Gefahr</td><td>R</td></tr><tr><td>Flotte, Stationen, Markt, Welt, Firma</td><td>F, S, M, W, K</td></tr><tr><td>Befehle fürs gewählte Schiff</td><td>Rechtsklick</td></tr></table>` : ''}`;
   }
 };
 Object.assign(U.tat, {
@@ -140,7 +156,8 @@ async function wachHalten() {
   if (wach || wachFragt || !navigator.wakeLock) return;
   wachFragt = true; try { wach = await navigator.wakeLock.request('screen'); wach.addEventListener('release', () => { wach = null; }); } catch (e) { /* dann eben nicht */ } wachFragt = false;
 }
-for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { beruehrt = performance.now(); SF.tonAn(); }, { passive: true, capture: true });
+// Ton darf erst nach einer Berührung an: am Handy zählt dafür das Loslassen, am Rechner schon das Drücken
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, () => { beruehrt = performance.now(); SF.tonAn(); }, { passive: true, capture: true });
 
 // ---------- Hauptschleife ----------
 let traege = 0, stufe = 1, sekunde = 0;

@@ -314,7 +314,8 @@ Object.assign(U.tat, {
 U.verdrahte = function () {
   document.addEventListener('click', ev => {
     const k = ev.target.closest('[data-a]');
-    if (!$('menue').hidden && !(k && k.dataset.a === 'menue')) U.menueZu();
+    // Klicks auf die Karte regelt die Karte selbst – sonst schlösse das Loslassen nach langem Drücken das Menü gleich wieder
+    if (!$('menue').hidden && !(k && k.dataset.a === 'menue') && ev.target.tagName !== 'CANVAS') U.menueZu();
     if (!k || k.disabled) return;
     const f = U.tat[k.dataset.a]; if (f) f(k.dataset, k, ev);
   });

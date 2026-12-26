@@ -122,6 +122,32 @@ Dieses Repo ist inzwischen mehr als die To-Do-App:
   hierher veröffentlicht; die Commit-Beschreibungen nennen den Quell-Commit.
   Änderungen an diesen Dateien direkt im Krahpokalypse-Repo gehen beim nächsten
   Veröffentlichen verloren.
+- `spiele/sternfracht/` — Spiel „Sternfracht" (Arbeitstitel), Weltraum-Wirtschaftssimulation
+  in 2D, erste vollständige Fassung vom Dezember 2026. Architektur und Regeln stehen in
+  der CLAUDE.md, hier steht, was vereinbart, gemessen und offen ist.
+  **Vor dem Bau vom Nutzer entschieden:** eigenes Unternehmen (Start mit einem Kurier) statt
+  bloßem Zuschauen · Welt mit Aufstieg und Fall samt Sicherheitsnetz, das eine leere Welt
+  verhindert · Highways *innerhalb* eines Systems, Tore *zwischen* Systemen, Routen als
+  wiederkehrende Handelswege (wie in der X-Reihe) · rund 14 Güter in vier Stufen · Befehle
+  geben statt selbst fliegen · Sandkasten mit Meilensteinen, Pleite führt zum Notkredit, nie
+  zum Spielende · Überfall, Plünderung und Eroberung erlaubt, aber mit Folgen für den Ruf ·
+  zügiges Tempo (zweites Schiff nach etwa 10, erste Station nach etwa 45 Minuten Echtzeit) ·
+  Galaxie jedes Mal neu · leuchtende Taktikkarte, auf jeder Zoomstufe scharf · Welt steht
+  still, solange die Seite zu ist.
+  **Drin sind:** 12 Systeme je Galaxie (Kernwelten, Asteroidengürtel, Eiswelten, Gasnebel,
+  blaue Riesen, Trümmerfelder, Umschlagplätze, ein Schwarzes Loch), 14 Güter, 11 baubare
+  Stationstypen, 7 Schiffstypen, 20 Meilensteine, drei Schwierigkeiten, bis zu 6 Firmen je Gerät.
+  **Gemessen** (automatischer Testspieler, Schwierigkeit Normal, Zeiten in Spielminuten, also
+  bei 3× ein Drittel davon): zweites Schiff nach 7–20, erste Station nach 64–71, dritte nach
+  110–120, Firmenwert nach vier Stunden 380 000–480 000 Cr. Sechs Stunden Welt ohne Spieler:
+  alle Güter bleiben verfügbar, kein Staat und kein Konzern reißt die Welt mit. Rechenzeit:
+  4–6 ms je Bild auf einem vierfach gedrosselten Rechner (etwa wie ein einfaches Handy).
+  **Geprüft** in Chromium, Handy- und PC-Ansicht, Finger und Maus, jede Seite für jedes Ding in
+  vier Galaxien; der Konto-Abgleich mit der echten Supabase-Bibliothek gegen eine lokale
+  Datenbank mit denselben Zugriffsregeln (zwei Geräte, Netzausfall, abgelaufene Anmeldung,
+  Streit zwischen zwei Ständen). **Nicht geprüft:** echtes iPhone und Safari überhaupt, Ton am Gerät.
+  **Mögliche nächste Schritte:** Balance nach echtem Spielen nachstellen (alles in `daten.js`),
+  Erinnerung an volle Lager oder wartende Schiffe, mehrere Systeme größer als 12, gemeinsame Galaxie zu zweit.
 - `spiele/waldwacht/` — Spiel „Waldwacht" (Arbeitstitel), Top-Down-Action im Stil
   von „A Link to the Past". Stand Entwurf 4 (Oktober 2026): datengetriebene
   Engine – alle Räume, Dungeons, Objekt-/Gegnerarten, Gegenstände und

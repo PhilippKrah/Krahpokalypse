@@ -14,7 +14,7 @@ SF.tonAn = function () {
       ac = new K(); raus = ac.createGain(); raus.gain.value = 0.5; const d = ac.createDynamicsCompressor(); raus.connect(d); d.connect(ac.destination);
       rausch = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const q = rausch.getChannelData(0); for (let i = 0; i < q.length; i++) q[i] = Math.random() * 2 - 1;
     }
-    if (ac.state !== 'running') ac.resume();
+    if (ac.state !== 'running') ac.resume().catch(() => {});
   } catch (e) { ac = null; }
 };
 SF.tonAus = function () { if (ac && ac.state === 'running') ac.suspend(); };
