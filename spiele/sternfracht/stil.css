@@ -35,7 +35,7 @@ button:disabled { cursor: default; }
 .rund .sym { width: 21px; height: 21px; }
 .rund.leer { background: none; border-color: transparent; color: var(--leise); }
 .rund.an { color: var(--ich); border-color: currentColor; }
-.rund i { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ich); color: var(--auf-ich); font: 700 11px/16px inherit; font-family: inherit; font-style: normal; text-align: center; }
+.rund i { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ich); color: var(--auf-ich); font-family: inherit; font-size: 11px; font-weight: 700; font-style: normal; line-height: 16px; text-align: center; }
 
 /* ---------- Bereiche unten ---------- */
 #nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; height: calc(var(--nav) + var(--unten)); padding: 0 var(--rechts) var(--unten) var(--links); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--blatt); border-top: 1px solid var(--linie); }

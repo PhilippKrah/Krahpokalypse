@@ -160,7 +160,7 @@ async function wachHalten() {
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, () => { beruehrt = performance.now(); SF.tonAn(); }, { passive: true, capture: true });
 
 // ---------- Hauptschleife ----------
-let traege = 0, stufe = 1, sekunde = 0;
+let traege = 0, stufe = 1, sekunde = 0, blind = 0;
 const guete = () => U.bild.setzeGuete(U.optionen.sparsam ? Math.min(0.75, stufe) : stufe);
 function hoere() {                                    // was man auf der Karte sieht, darf man auch hören
   const b = U.bild; if (!U.optionen.ton) return;
@@ -193,7 +193,15 @@ function laufen(t) {
   // Wird es dauerhaft zäh, lieber etwas gröber zeichnen als ruckeln
   if (!verdeckt && !U.optionen.sparsam && roh < 400) { traege = klemme(traege + (roh > 30 ? 1 : -1.5), 0, 150); if (traege >= 150 && stufe > 0.6) { stufe = stufe > 0.8 ? 0.75 : 0.6; traege = 0; guete(); } }
   sekunde += dt;
-  if (sekunde > 1) { sekunde = 0; wachHalten(); if (performance.now() - letzteSicherung > 40000) sichere(false); }
+  if (sekunde > 1) {
+    sekunde = 0; wachHalten(); if (performance.now() - letzteSicherung > 40000) sichere(false);
+    if (!U.bild.blind) blind = 0; else if (++blind === 4) ohneGrafik();
+  }
+}
+// Das Gerät hat die Grafik entzogen und gibt sie nicht von selbst zurück
+function ohneGrafik() {
+  U.setzeTempo(0, true); sichere(true);
+  U.frage({ titel: 'Die Karte ist eingefroren', text: 'Dein Gerät hat dem Spiel die Grafik entzogen. Der Stand ist gesichert.', knoepfe: [['Neu laden', true, 'haupt']] }).then(() => location.reload());
 }
 // Ein Fehler in der Simulation: anhalten und nicht über den letzten guten Stand schreiben
 function panne(e) {

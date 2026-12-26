@@ -57,6 +57,7 @@ const stKurz = id => { const q = st(id); return q ? esc(q.name) : 'eine Station,
 const dienst = (s, text) => { const a = s.firma === sp() && s.auftrag && { jagd: 'Jagt Piraten', bewachen: 'Auf Wache', ueberfall: 'Auf der Lauer', angriff: 'Im Angriff', erobern: 'Im Angriff', pluendern: 'Auf Beutezug' }[s.auftrag.art]; return a ? a + ': ' + text : text[0].toUpperCase() + text.slice(1); };
 U.lage = function (s) {
   const z = U.sim, p = s.plan[0], q = s.plan[1];
+  if (s.meidet) return 'Weicht einer Übermacht aus';
   if (s.feind) { const f = z.sf.get(s.feind) || z.st.get(s.feind); return f ? `Im Kampf mit „${esc(f.name)}“` : 'Im Kampf'; }
   if (s.flucht) return 'Auf der Flucht';
   if (s.rueckzug) return 'Zieht sich zur Reparatur zurück';
@@ -506,7 +507,8 @@ function gruppen(min, vorher) {
   min.forEach((q, i) => { const k = Math.floor((vorher + i) / je); let g = l[l.length - 1]; if (!g || g.k !== k) l.push(g = { k, v: 0, n: 0 }); g.v = (g.v * g.n + q[0] - q[1]) / (g.n + 1); g.n++; g.bis = i + 1; });
   return l;
 }
-const POSTEN = { verkauf: 'Verkäufe', einkauf: 'Einkäufe', lohn: 'Löhne', unterhalt: 'Unterhalt der Schiffe', steuern: 'Steuern aus Habitaten', auftraege: 'Aufträge', kopfgeld: 'Kopfgelder', reparatur: 'Reparaturen', strafen: 'Strafen und Schutzgeld', versicherung: 'Versicherung', zinsen: 'Zinsen' };
+// Nur was laufend anfällt – dieselben Posten, aus denen SF.laufend den Schnitt bildet
+const POSTEN = { verkauf: 'Verkäufe', einkauf: 'Einkäufe', lohn: 'Löhne', unterhalt: 'Unterhalt der Schiffe', steuern: 'Steuern aus Habitaten', auftraege: 'Aufträge', kopfgeld: 'Kopfgelder', reparatur: 'Reparaturen', zinsen: 'Zinsen' };
 S.firma = {
   reiter: 'firma', bild: () => sym('koffer', 'var(--ich)'), titel: () => esc(U.sim.ich().name), unter: () => { const f = U.sim.ich(); return `Gegründet ${F.vor(f.seit)}`; },
   html() {

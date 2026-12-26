@@ -33,6 +33,8 @@ SF.Bild = class {
     f.appendChild(app.canvas);
     app.canvas.setAttribute('aria-label', 'Sternenkarte'); app.canvas.style.touchAction = 'none'; app.canvas.style.display = 'block';
     app.stage.eventMode = 'none'; app.stage.interactiveChildren = false;
+    // Handys entziehen Seiten im Hintergrund gern die Grafik. Danach baut PixiJS alles neu auf, hält aber die Texturen ab Platz 17 fälschlich noch für geladen
+    app.canvas.addEventListener('webglcontextrestored', () => app.renderer.resetState());
     SF.ladeTexturen();
     this.himmel = app.stage.addChild(new PIXI.Container());
     this.dunst = this.himmel.addChild(new PIXI.TilingSprite({ texture: T.dunst, width: 10, height: 10 })); this.dunst.alpha = 0.34;
@@ -42,6 +44,7 @@ SF.Bild = class {
     this.eingabe();
     this.mess = document.createElement('canvas').getContext('2d'); this.breiten = new Map();
   }
+  get blind() { const g = this.app.renderer.gl; return !!g && g.isContextLost(); }
   groesse() {
     const f = this.feld, W = this.W = Math.max(50, f.clientWidth), H = this.H = Math.max(50, f.clientHeight);
     this.app.renderer.resize(W, H);
@@ -278,7 +281,8 @@ SF.Bild = class {
     for (const R of this.sys) {
       const s = R.s, da = R.an = s.x > S.x0 - 5600 && s.x < S.x1 + 5600 && s.y > S.y0 - 5600 && s.y < S.y1 + 5600;
       R.nebel.visible = s.x > S.x0 - 11000 && s.x < S.x1 + 11000 && s.y > S.y0 - 11000 && s.y < S.y1 + 11000;
-      R.c.visible = R.gebiet.visible = da; for (const t of R.tore) t.fern.visible = false;
+      // Die Fernsymbole hängen am Bildschirm, nicht am System: Wer sie nicht ausblendet, lässt sie beim Weiterfliegen stehen
+      R.c.visible = R.gebiet.visible = da; for (const t of R.tore) t.fern.visible = false; for (const e of R.felder.values()) e.z.visible = false;
       if (!da) continue;
       const bes = s.besitzer >= 0 ? this.farbe(s.besitzer) : 0x5d6b82, ge = sim.gefahr ? sim.gefahr[s.id] : 0;
       const gt = this.ebenen.gefahr ? (ge < 0.6 ? SF.mische(0x35d07f, 0xffc93c, ge / 0.6) : SF.mische(0xffc93c, 0xff3b30, klemme((ge - 0.6) / 0.9, 0, 1))) : bes;

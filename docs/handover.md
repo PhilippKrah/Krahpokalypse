@@ -106,6 +106,21 @@ Supabase-Projekt erneut gefahren werden, Reihenfolge:
    `drop schema backup cascade;`
 3. `rls-todos.sql` — räumt **alle** Policies ab und baut die vier eigenen neu auf
 
+Unabhängig davon: `sternfracht.sql` — legt die eine Tabelle `sternfracht_staende` für
+die Spielstände von „Sternfracht" an. Am 26.12.2026 ausgeführt (per Supabase-Konnektor,
+Migration `sternfracht_staende`). Danach geprüft: Regeln, Rechte, Spalten, Trigger und
+Zeilenzahlen aller übrigen Tabellen unverändert; ohne Login lesen, anlegen, ändern und
+löschen abgewiesen (`42501`); zwischen den beiden echten Konten sieht und ändert keins
+etwas vom anderen. Der Test lief in einem `do`-Block, der per `set local role
+authenticated` und `request.jwt.claims` in die Rolle beider Konten schlüpft und am Ende
+absichtlich mit `raise exception` abbricht – so bleibt garantiert nichts gespeichert.
+Auf demselben Weg ließe sich auch der offene Zwei-Account-Test für `todos` (oben,
+Punkt 1) nachholen.
+
+**Konnektor meldet „password authentication failed" (28P01)?** Dann schläft das
+Projekt. Ein beliebiger Aufruf der REST-Adresse (z. B. die laufende Seite öffnen) weckt
+es, danach geht der Konnektor wieder. Kein Passwort zurücksetzen.
+
 **Reihenfolge-Regel bei künftigen Schema-Änderungen:** erst das SQL in Supabase,
 dann der Push. Umgekehrt ist die Seite für die Familie kaputt, bis das Skript
 nachgezogen wird.
@@ -145,7 +160,13 @@ Dieses Repo ist inzwischen mehr als die To-Do-App:
   **Geprüft** in Chromium, Handy- und PC-Ansicht, Finger und Maus, jede Seite für jedes Ding in
   vier Galaxien; der Konto-Abgleich mit der echten Supabase-Bibliothek gegen eine lokale
   Datenbank mit denselben Zugriffsregeln (zwei Geräte, Netzausfall, abgelaufene Anmeldung,
-  Streit zwischen zwei Ständen). **Nicht geprüft:** echtes iPhone und Safari überhaupt, Ton am Gerät.
+  Streit zwischen zwei Ständen); Grafikverlust, wie ihn Handys im Hintergrund auslösen.
+  **Nicht geprüft:** echtes iPhone und Safari überhaupt, Ton am Gerät, Anmeldung samt
+  Sicherung auf zwei echten Geräten.
+  **Falle beim Zeichnen:** Alles, was in einer Bildschirm-Ebene liegt (`fernE`, `platE`,
+  Namen), verschwindet nicht von selbst mit seinem System. Wer dort etwas Neues anlegt,
+  muss es ausblenden, bevor `zeichneSysteme` ein System überspringt – sonst bleibt es
+  nach dem Weiterfliegen als Geisterbild stehen (war schon einmal so).
   **Mögliche nächste Schritte:** Balance nach echtem Spielen nachstellen (alles in `daten.js`),
   Erinnerung an volle Lager oder wartende Schiffe, mehrere Systeme größer als 12, gemeinsame Galaxie zu zweit.
 - `spiele/waldwacht/` — Spiel „Waldwacht" (Arbeitstitel), Top-Down-Action im Stil

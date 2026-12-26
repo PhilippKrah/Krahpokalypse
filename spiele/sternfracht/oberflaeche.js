@@ -125,8 +125,9 @@ U.kopf = function () {
   U.setze($('konto'), `<b>${F.cr(f.konto)}</b><small>${f.minuten.length < 1 ? 'auf dem Konto' : F.je(b)}</small>`);
   $('konto').classList.toggle('minus', f.konto < 0);
 };
-// Laufender Verdienst je Minute, ohne Anschaffungen
-SF.laufend = f => { let n = 0; for (const k in f.schnitt || {}) if (!['bau', 'schiffe', 'stationen', 'boni'].includes(k)) n += f.schnitt[k]; return n; };
+// Laufender Verdienst je Minute, ohne Einmaliges: Eine Versicherungszahlung soll nach einem Verlust nicht wie ein gutes Geschäft aussehen
+const EINMALIG = ['bau', 'schiffe', 'stationen', 'boni', 'strafen', 'versicherung'];
+SF.laufend = f => { let n = 0; for (const k in f.schnitt || {}) if (!EINMALIG.includes(k)) n += f.schnitt[k]; return n; };
 
 // ---------- Tempo ----------
 U.setzeTempo = function (t, still) {
